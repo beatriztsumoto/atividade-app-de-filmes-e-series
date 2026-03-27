@@ -3,6 +3,7 @@ import {
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
   FlatList, Image, KeyboardAvoidingView, Platform, Alert, Keyboard, Pressable 
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 
 // Componente de Item com animação simples de feedback
 const MovieCard = ({ item, onRemove }) => (
@@ -32,6 +33,7 @@ const MovieCard = ({ item, onRemove }) => (
 export default function App() {
   const [novaFilmeSerie, setNovaFilmeSerie] = useState('');
   const [urlImagem, setUrlImagem] = useState('');
+  const [imagemSelecionada, setImagemSelecionada] = useState(null);
   const [listaFilmeSerie, setListaFilmeSerie] = useState([]);
 
   const adicionarFilmeSerie = () => {
@@ -43,16 +45,17 @@ export default function App() {
     const novoItem = {
       id: String(Date.now()),
       texto: novaFilmeSerie.trim(),
-      // Validação simples de URL
-      imagem: urlImagem.includes('http') 
+      // Usar imagem selecionada, ou URL, ou imagem padrão
+      imagem: imagemSelecionada || (urlImagem.includes('http') 
         ? urlImagem.trim() 
-        : 'https://images.unsplash.com/photo-1594908900066-3f47337549d8?q=80&w=300&auto=format&fit=crop',
+        : 'https://images.unsplash.com/photo-1594908900066-3f47337549d8?q=80&w=300&auto=format&fit=crop'),
       data: new Date().toLocaleDateString('pt-BR'),
     };
 
     setListaFilmeSerie(prev => [novoItem, ...prev]);
     setNovaFilmeSerie('');
     setUrlImagem('');
+    setImagemSelecionada(null);
     Keyboard.dismiss();
   };
 
@@ -69,6 +72,28 @@ export default function App() {
         }
       ]
     );
+  };
+
+  const selecionarImagem = async () => {
+    // Solicitar permissões
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permissão necessária', 'Precisamos de acesso à galeria para selecionar imagens.');
+      return;
+    }
+
+    // Abrir seletor de imagem
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [2, 3], // Proporção típica de capas de filme
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      setImagemSelecionada(result.assets[0].uri);
+      setUrlImagem(''); // Limpar URL se imagem foi selecionada
+    }
   };
 
   return (
@@ -100,6 +125,21 @@ export default function App() {
           autoCapitalize="none"
           keyboardType="url"
         />
+        <TouchableOpacity 
+          activeOpacity={0.8} 
+          style={styles.botaoSelecionarImagem} 
+          onPress={selecionarImagem}
+        >
+          <Text style={styles.textoBotaoSelecionarImagem}>
+            📸 Selecionar Imagem da Galeria
+          </Text>
+        </TouchableOpacity>
+        {imagemSelecionada && (
+          <View style={styles.previewImagem}>
+            <Image source={{ uri: imagemSelecionada }} style={styles.previewCapa} />
+            <Text style={styles.textoPreview}>Imagem selecionada</Text>
+          </View>
+        )}
         <TouchableOpacity 
           activeOpacity={0.8} 
           style={styles.botaoAdicionar} 
@@ -186,6 +226,35 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 14,
     letterSpacing: 0.5,
+  },
+  botaoSelecionarImagem: {
+    backgroundColor: '#333',
+    height: 50,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#444',
+  },
+  textoBotaoSelecionarImagem: {
+    color: '#FFF1B8',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  previewImagem: {
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  previewCapa: {
+    width: 100,
+    height: 150,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  textoPreview: {
+    color: '#AAA',
+    fontSize: 12,
   },
   itemLista: {
     flexDirection: 'row',
